@@ -1,0 +1,65 @@
+# ============================================================
+# CHAOS SCENARIOS — apply these to trigger alerts in Grafana
+# kubectl apply -f chaos/14-chaos-pods.yaml
+# kubectl delete -f chaos/14-chaos-pods.yaml  (to clean up)
+# ============================================================
+
+# Scenario 1: CrashLoop → triggers PodCrashLooping alert
+apiVersion: v1
+kind: Pod
+metadata:
+  name: crashloop-test
+  namespace: observability
+  labels:
+    scenario: chaos
+spec:
+  containers:
+    - name: crash
+      image: localhost:32000/nginx:stable   # use pre-pulled image
+      imagePullPolicy: IfNotPresent
+      command: ["sh", "-c", "echo 'crashing intentionally'; exit 1"]
+  restartPolicy: Always
+---
+# Scenario 2: Bad image tag → triggers DeploymentReplicasMismatch alert
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: broken-deployment
+  namespace: observability
+  labels:
+    scenario: chaos
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: broken-app
+  template:
+    metadata:
+      labels:
+        app: broken-app
+    spec:
+      containers:
+        - name: broken-app
+          # Intentionally wrong tag — will fail to pull
+          image: localhost:32000/nginx:doesnotexist
+          imagePullPolicy: Always
+---
+# Scenario 3: CPU stress → monitor via Grafana node metrics
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cpu-stress
+  namespace: observability
+  labels:
+    scenario: chaos
+spec:
+  containers:
+    - name: stress
+      # Uses the python-ci image which has shell — run a CPU loop
+      image: localhost:32000/python-ci:lab
+      imagePullPolicy: IfNotPresent
+      command: ["sh", "-c", "python3 -c \"while True: pass\""]
+      resources:
+        limits:
+          cpu: "500m"
+  restartPolicy: Never

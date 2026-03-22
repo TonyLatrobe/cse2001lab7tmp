@@ -1,0 +1,111 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards-provisioning
+  namespace: observability
+data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: 'observability-lab'
+        orgId: 1
+        folder: 'DevSecOps Lab'
+        type: file
+        disableDeletion: false
+        updateIntervalSeconds: 30
+        options:
+          path: /var/lib/grafana/dashboards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-json
+  namespace: observability
+data:
+  observability-lab.json: |
+    {
+      "title": "DevSecOps Observability Lab",
+      "uid": "devsecops-lab",
+      "timezone": "browser",
+      "schemaVersion": 36,
+      "version": 1,
+      "refresh": "30s",
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Demo App - Up/Down",
+          "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+          "targets": [{
+            "expr": "up{job=\"demo-app\"}",
+            "legendFormat": "demo-app"
+          }],
+          "options": {
+            "colorMode": "background",
+            "thresholds": {
+              "steps": [
+                { "color": "red", "value": 0 },
+                { "color": "green", "value": 1 }
+              ]
+            }
+          }
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "Pod Restart Count",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+          "targets": [{
+            "expr": "kube_pod_container_status_restarts_total{namespace=\"observability\"}",
+            "legendFormat": "{{pod}}"
+          }]
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "Demo App - HTTP Request Rate",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+          "targets": [{
+            "expr": "rate(nginx_http_requests_total{job=\"demo-app\"}[5m])",
+            "legendFormat": "{{status}} {{method}}"
+          }]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "Deployment Replica Status",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+          "targets": [
+            {
+              "expr": "kube_deployment_spec_replicas{namespace=\"observability\"}",
+              "legendFormat": "desired - {{deployment}}"
+            },
+            {
+              "expr": "kube_deployment_status_replicas_available{namespace=\"observability\"}",
+              "legendFormat": "available - {{deployment}}"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "type": "logs",
+          "title": "Application Logs (Loki)",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+          "targets": [{
+            "expr": "{namespace=\"observability\"}",
+            "legendFormat": ""
+          }],
+          "datasource": { "type": "loki", "uid": "loki" }
+        },
+        {
+          "id": 6,
+          "type": "alertlist",
+          "title": "Active Alerts",
+          "gridPos": { "h": 8, "w": 24, "x": 0, "y": 20 },
+          "options": {
+            "showOptions": "current",
+            "stateFilter": { "firing": true, "pending": true }
+          }
+        }
+      ]
+    }
